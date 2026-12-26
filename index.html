@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wii Channel Editor</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2' y='5' width='28' height='21' rx='6' fill='%2334beed'/><path d='M13 10l8 5.5-8 5.5z' fill='white'/></svg>">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tile.css">
+</head>
+<body>
+<header class="top">
+  <div class="crumbs"><h1>Wii Channel Editor</h1><span id="file" hidden></span></div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="What to edit" hidden></div>
+</header>
+<input type="file" id="pick" accept=".wad,.zip" hidden>
+<p id="alert" role="alert" hidden></p>
+
+<main id="landing">
+  <div class="wiitiles">
+  <label class="wiitile" for="pick" id="bigdrop" tabindex="0" role="button">
+    <svg viewBox="0 0 160 84" aria-hidden="true"><path d="M8 26h30v20H8zM112 10h34v22h-34zM118 52h30v20h-30zM24 56h26v16H24z" stroke-width="1.5"/><path d="M52 16q28-4 56 0q5 26 0 52q-28 4-56 0q-5-26 0-52z" fill="#e9e9e9"/><path d="M73 30l20 12-20 12z" fill="#8b8d90"/></svg>
+    <span>Open a channel</span>
+  </label>
+  <button class="wiitile" id="blank">
+    <svg viewBox="0 0 160 84" aria-hidden="true"><path d="M52 16q28-4 56 0q5 26 0 52q-28 4-56 0q-5-26 0-52z" fill="#e9e9e9" stroke-dasharray="7 5"/><path d="M80 29v26M67 42h26" stroke-width="5"/></svg>
+    <span>Create a blank channel</span>
+  </button>
+  </div>
+  <p>Open a channel WAD or a saved project, or drop one anywhere. See its banner and icon move, change the pictures, music, name and ID, and pick what it starts. Files never leave your browser.</p>
+</main>
+
+<main id="editor" data-tab="channel" hidden>
+  <div class="preview">
+    <section class="panel" id="bannerpanel" aria-label="Banner and music">
+      <div class="phead"><h2>Banner and music <span>when the channel is opened</span></h2>
+        <div class="seg" data-aspect role="group" aria-label="Screen shape"><button data-v="4:3" aria-pressed="true">4:3</button><button data-v="16:9" aria-pressed="false">16:9</button></div></div>
+      <figure class="tv" id="tv"><canvas id="banner" width="1216" height="912"></canvas><img id="shell" class="shell" src="img/menu-43.png" alt=""></figure>
+      <div class="transport">
+        <button id="brestart" class="round" title="Back to the start" aria-label="Banner: back to the start"><svg viewBox="0 0 16 16"><path d="M3 3h2v10H3zM13 3v10L6 8z"/></svg></button>
+        <button id="bplay" class="round"></button>
+        <output id="btime">0:00.00</output>
+        <label class="vol">Volume <input type="range" id="volume" min="0" max="1" step=".01" value=".7"></label>
+        <span class="grow"></span>
+        <div class="seg" id="bzoom" role="group" aria-label="Banner timeline range"></div>
+      </div>
+      <div class="lanes" id="blanes"></div>
+      <div class="options">
+        <label class="check"><input type="checkbox" id="showshell" checked> Wii Menu frame</label>
+        <label>Music timing <select id="timing"><option value="wii">Real Wii</option><option value="dolphin">Dolphin</option></select></label>
+        <label id="langbox" hidden>Language <select id="lang"></select></label>
+      </div>
+    </section>
+    <section class="panel" id="iconpanel" aria-label="Icon">
+      <div class="phead"><h2>Icon <span>on the Wii Menu, before it’s opened</span></h2>
+        <div class="seg" data-aspect role="group" aria-label="Screen shape"><button data-v="4:3" aria-pressed="true">4:3</button><button data-v="16:9" aria-pressed="false">16:9</button></div></div>
+      <div class="iconrow">
+        <div class="tile" id="tile"><canvas id="icon" width="640" height="480"></canvas></div>
+        <div class="iconplay">
+          <div class="transport" style="margin-top:0">
+            <button id="irestart" class="round" title="Back to the start" aria-label="Icon: back to the start"><svg viewBox="0 0 16 16"><path d="M3 3h2v10H3zM13 3v10L6 8z"/></svg></button>
+            <button id="iplay" class="round"></button>
+            <output id="itime">0:00.00</output>
+            <span class="grow"></span>
+            <div class="seg" id="izoom" role="group" aria-label="Icon timeline range"></div>
+          </div>
+          <div class="lanes" id="ilanes"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="pane">
+    <section id="p-channel" role="tabpanel" aria-labelledby="t-channel">
+      <label class="field">Name <input id="name" class="center" maxlength="41" autocomplete="off"></label>
+      <details><summary>Name in each language</summary><div id="names"></div></details>
+      <div class="stack"><label class="field">ID <input id="id" maxlength="4" class="id center" autocomplete="off" spellcheck="false" aria-describedby="idnote"></label>
+      <p class="note" id="idnote"></p></div>
+    </section>
+
+    <section id="p-program" role="tabpanel" aria-labelledby="t-program" hidden>
+      <div class="choices" id="mode" role="radiogroup" aria-label="What this channel starts">
+        <label class="choice"><input type="radio" name="mode" value="program"><span>Program<small id="programhint"></small></span></label>
+        <label class="choice"><input type="radio" name="mode" value="forwarder"><span>Basic forwarder<small>Starts an app from your SD card or USB drive</small></span></label>
+      </div>
+      <div id="pathbox" class="stack">
+        <p class="lead">Files to try</p>
+        <p class="note" id="pathnote"></p>
+        <ol id="steps" class="steps"></ol>
+        <div><button id="addstep" class="small">Add fallback</button></div>
+        <fieldset class="choices two" id="end"><legend class="lead">If none of them are there</legend>
+          <label class="choice"><input type="radio" name="end" value="menu"><span>Wii Menu</span></label>
+          <label class="choice"><input type="radio" name="end" value="hbc"><span>Homebrew Channel</span></label>
+          <label class="choice"><input type="radio" name="end" value="back"><span>Whatever launched it</span></label>
+          <label class="choice"><input type="radio" name="end" value="off"><span>Power off</span></label>
+        </fieldset>
+        <p class="note" id="endnote"></p>
+        <label class="check"><input type="checkbox" id="loud"> Show what went wrong first, for 10 seconds</label>
+      </div>
+      <div id="dolbox" class="stack" hidden><p id="dolinfo" class="lead"></p><p class="note" id="dolnote" role="status"></p>
+        <div class="choices two"><label class="big button" title="A .dol, or a WAD to take the whole program from"><input type="file" accept=".dol,.wad" id="dol"><span id="doltext"></span></label><button class="big" id="dolundo" hidden>Undo</button></div></div>
+      <details><summary>System version (IOS)</summary><div class="dials"><div class="dial"><label for="ios">IOS</label><span class="num"><input type="number" id="ios" min="3" max="255" data-step="1"></span></div></div><p class="note">The part of the Wii’s system the program runs on. 58 is right for most homebrew.</p></details>
+    </section>
+
+    <section id="p-music" role="tabpanel" aria-labelledby="t-music" hidden>
+      <p id="soundinfo" class="lead"></p>
+      <div class="choices two"><label class="big button" id="sounddrop" title="A song, or a WAD, .app, .bnr or sound.bin to take the music from"><input type="file" id="soundfile"><span>Replace music</span></label><button class="big" id="soundmute">Silence</button><button class="big" id="soundsave">Save as WAV</button><button class="big" id="soundundo" hidden>Undo</button></div>
+      <div id="soundopts" class="stack">
+        <label class="check"><input type="checkbox" id="loop"> Loop</label>
+        <div class="dials">
+          <div class="dial"><label for="loopstart">Loop from</label><span class="num"><input type="number" id="loopstart" min="0" step="0.001" data-step="0.1"> s</span></div>
+          <div class="dial"><label for="soundend">End at</label><span class="num"><input type="number" id="soundend" min="0.1" step="0.001" data-step="0.1"> s</span></div>
+          <div class="dial"><label for="delay">Silence first</label><span class="num"><input type="number" id="delay" min="0" max="10000" step="1" data-step="10"> ms</span></div>
+        </div>
+        <p class="note" id="delaynote"></p>
+      </div>
+    </section>
+
+    <section id="p-banner" role="tabpanel" aria-labelledby="t-banner" hidden></section>
+    <section id="p-icon" role="tabpanel" aria-labelledby="t-icon" hidden></section>
+    <div class="sheet" id="sheet" role="dialog" aria-labelledby="sheetname" hidden></div>
+  </div>
+</main>
+
+<main id="studio" data-mode="layout" hidden>
+  <div class="sbar">
+    <button id="sdone" class="pill">Done</button><h2 id="stitle"></h2>
+    <div class="seg" id="smode" role="group" aria-label="What to edit"><button data-v="layout">Layout</button><button data-v="animation">Animation</button></div>
+    <button class="small" id="sundo">Undo</button><button class="small" id="sredo">Redo</button>
+    <span class="grow"></span>
+    <label class="check" id="sshellbox"><input type="checkbox" id="sshell"> Wii Menu frame</label>
+    <div class="seg" data-aspect role="group" aria-label="Screen shape"><button data-v="4:3" aria-pressed="true">4:3</button><button data-v="16:9" aria-pressed="false">16:9</button></div>
+  </div>
+  <section class="panel slayers" aria-label="Layers"><div class="phead"><h2>Layers</h2><span id="sadd"></span></div><ul id="stree"></ul></section>
+  <div class="sstage" id="sstage"><div id="sframe" class="sframe"><canvas id="scanvas"></canvas><img id="sshellimg" class="shell" src="img/menu-43.png" alt="" hidden></div><canvas id="sover" tabindex="0" aria-label="The picture. Click a layer to select it, drag to move it, or use the arrow keys."></canvas></div>
+  <section class="panel sprops" id="sprops" aria-label="Selected layer"></section>
+  <section class="panel stimeline" aria-label="Timeline">
+    <div class="transport">
+      <button id="srestart" class="round" title="Back to the start" aria-label="Back to the start"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button><button id="splay" class="round"></button><output id="stime">0:00.00</output>
+      <span id="slens"></span><span id="skey" hidden></span><span id="shint" class="note" hidden>Double-click a row to add a keyframe. Click one to select it, then press Delete to remove it.</span><span class="grow"></span>
+      <label class="check"><input type="checkbox" id="sstill"> Show what stays still</label>
+      <div class="seg" id="szoom" role="group" aria-label="Timeline range"><button data-v="5">5 s</button><button data-v="15">15 s</button><button data-v="60">60 s</button><button data-v="0">All</button></div>
+    </div>
+    <p id="sjump" class="note" hidden></p>
+    <div id="sview" title="Drag to look at another part"><i></i></div>
+    <div class="tscroll"><div id="stl"></div></div>
+  </section>
+</main>
+<footer class="bottom">
+  <button id="open" class="pill">Open another channel</button>
+  <button id="saveproject" class="pill" title="A .zip to open here again later, with every picture, sound and program inside">Save project</button>
+  <span class="grow"></span>
+  <span id="used" class="used" title="The space this channel takes up on the Wii, counted the way the Wii counts it" hidden></span>
+  <button id="export" class="pill go">Export WAD</button>
+</footer>
+<div id="cover" hidden>Drop to open</div>
+<script src="js/wad.js"></script>
+<script src="js/forwarder-dol.js"></script>
+<script src="js/tpl.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/render.js"></script>
+<script src="js/blank.js"></script>
+<script src="js/edit.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/app.js"></script>
+<script src="js/studio.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Channels and projects saved while trying the site
+*.wad
+*.bnr
+/*.zip
+
+# macOS and editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Node
+node_modules/
+
+# Local settings and secrets
+.env
+.env.*
+.envrc
