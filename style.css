@@ -30,15 +30,13 @@ main{grid-row:3;overflow:auto;background:var(--stripes) local}
 
 /* The gap above the bottom bar belongs to the columns, not the scrolling box, so every browser keeps it. */
 .preview,.pane{padding-bottom:28px}
-/* Height kept for everything around the banner. The same on every tab, so the banner never changes size. */
-#editor{--rest:690px}
-/* Channel, Program and Music share one preview: the banner, its two scrubbers, and the icon. Slimmer scrubbers and a smaller icon let it all fit without scrolling. */
+/* Channel, Program and Music share one preview: the banner, its two scrubbers, and the icon. Its scrubbers are slimmer and its icon smaller. */
 @media(min-width:1001px){#editor:is([data-tab=channel],[data-tab=program],[data-tab=music]){& .lane canvas{height:34px}& .tile{flex-basis:130px}}}
 
 /* the save screen's panel, in its dark lower tone */
 .panel{--muted:#b6bac2;color:#fff;background:linear-gradient(#5d5e61,#3c3d40);border-radius:16px;padding:14px 18px 16px;box-shadow:inset 0 2px 1px #ffffff40,inset 0 -2px 2px #0006,6px 8px 0 #0003}
 .panel h2{font-size:17px;margin:0}.panel h2 span{color:var(--muted);font-weight:400;font-size:14px;margin-left:8px}.phead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:10px}
-.tv{aspect-ratio:4/3;position:relative;background:#000;border-radius:8px;overflow:hidden;margin:auto;max-width:max(270px,calc((100dvh - var(--rest))*4/3))}.wide .tv{aspect-ratio:16/9;max-width:max(360px,calc((100dvh - var(--rest))*16/9))}
+.tv{aspect-ratio:4/3;position:relative;background:#000;border-radius:8px;overflow:hidden;margin:auto;max-width:540px}.wide .tv{aspect-ratio:16/9}
 .tv canvas,.shell{width:100%;height:100%}.shell{position:absolute;inset:0;pointer-events:none}
 .iconrow{display:flex;gap:20px;align-items:center}.iconplay{flex:1;min-width:0}.tile{flex:0 0 170px;position:relative}.wide .tile{flex-basis:215px}.tile canvas{width:100%;height:100%;-webkit-mask-size:100% 100%;mask-size:100% 100%}.tile::after{content:"";position:absolute;inset:0;background-size:100% 100%}
 [data-tab=icon] .iconrow{flex-direction:column;gap:14px}[data-tab=icon] .tile{flex:none;width:min(360px,100%)}[data-tab=icon] .iconplay{width:100%}
@@ -182,7 +180,7 @@ display:grid;grid-template:"bar bar bar" 56px "layers stage props" minmax(0,1fr)
 #cover{position:fixed;inset:0;display:grid;place-items:center;font-size:30px;background:#000b;z-index:9;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){.card-b,.act,.round{transition:transform .1s}}
 @media(max-width:1000px){.top{flex-wrap:wrap;gap:10px;padding:10px 12px 0}.crumbs{flex-basis:100%;order:2;display:none}body:not(.editing) .crumbs{display:flex}.tabs{overflow-x:auto;gap:5px;width:100%}.tabs button{padding:0 11px;font-size:16px;flex:1 0 auto}
-#editor{grid-template-columns:minmax(0,1fr);padding:14px 14px 0;gap:22px}.preview{position:static;justify-self:auto;max-width:none;padding-bottom:0}#editor[data-tab=channel] .preview,#editor[data-tab=program] .preview{padding-bottom:28px}#editor[data-tab=channel] .pane,#editor[data-tab=program] .pane{padding-bottom:0}.pane,#editor[data-tab] .pane{max-width:none}.tv,.wide .tv{max-width:none}.bottom{padding:10px 12px;gap:8px;min-height:0}.pill{padding:4px 16px;font-size:16px;min-height:44px}.used{padding:8px 12px;font-size:15px}}
+#editor{grid-template-columns:minmax(0,1fr);padding:14px 14px 0;gap:22px}.preview{position:static;justify-self:auto;max-width:none;padding-bottom:0}#editor[data-tab=channel] .preview,#editor[data-tab=program] .preview{padding-bottom:28px}#editor[data-tab=channel] .pane,#editor[data-tab=program] .pane{padding-bottom:0}.pane,#editor[data-tab] .pane{max-width:none}.bottom{padding:10px 12px;gap:8px;min-height:0}.pill{padding:4px 16px;font-size:16px;min-height:44px}.used{padding:8px 12px;font-size:15px}}
 @media(max-width:1000px){#editor[data-tab=channel] .preview,#editor[data-tab=program] .preview{order:2}}
 @media(max-width:520px){.tabs{gap:3px}.tabs button{padding:0 6px;font-size:15px;border-width:2px;height:42px}.tabs [aria-selected=true]{height:47px}.bottom .grow{display:none}.bottom{justify-content:space-between}.iconrow{flex-direction:column}.iconplay{width:100%}.sheet{padding:8px}.sheettop{grid-template-columns:130px minmax(0,1fr);padding:16px}.sheettop .thumb{width:130px;height:98px}.choices.two{gap:16px}.dial input{font-size:30px}}
 @media(max-width:1000px){#studio{--names:110px;--indent:4px;grid-template:"bar" auto "stage" 56vw "low" auto "props" auto "layers" auto / minmax(0,1fr);row-gap:10px;overflow:auto;align-content:start}#studio .panel{min-height:max-content;overflow:visible}#stree{max-height:40vh}.sbar{height:auto;flex-wrap:wrap;padding:6px 10px}.sbar h2{border-radius:5px 20px 5px 5px}#smsg{order:1;flex-basis:100%;height:auto;min-height:28px}#sedge,#stall{display:none!important}#studio .smoment{height:auto;flex-wrap:wrap;padding:6px 12px}#studio :is(.stimeline,.ssteps) .transport{flex-wrap:wrap}.ssbody{grid-template-columns:minmax(0,1fr)}.sslist{max-height:40vh}.stimeline .tscroll{max-height:40vh}#studio #skey{flex-wrap:wrap}}
