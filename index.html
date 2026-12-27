@@ -15,7 +15,7 @@
   <div class="tabs" id="tabs" role="tablist" aria-label="What to edit" hidden></div>
   <button class="gear" data-settings title="Settings: the Wii’s fonts" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 6.2l-3.4 3.4-2.8-2.8 3.4-3.4a5.4 5.4 0 0 0-7 7L3.4 17.8a2 2 0 0 0 2.8 2.8l7.4-7.4a5.4 5.4 0 0 0 7-7z"/></svg></button>
 </header>
-<input type="file" id="pick" accept=".wad,.zip" hidden>
+<input type="file" id="pick" accept=".wad,.bnr,.zip" hidden>
 <p id="alert" role="alert" hidden></p>
 
 <main id="landing">
@@ -29,7 +29,7 @@
     <span>Create a blank channel</span>
   </button>
   </div>
-  <p>Open a channel WAD or a saved project, or drop one anywhere. See its banner and icon move, change the pictures, music, name and ID, and pick what it starts. Files never leave your browser.</p>
+  <p>Open a channel WAD, a .bnr or a saved project, or drop one anywhere. See its banner and icon move, change the pictures, music, name and ID, and pick what it starts. Files never leave your browser.</p>
 </main>
 
 <main id="editor" data-tab="channel" hidden>
@@ -162,8 +162,16 @@
   <button id="saveproject" class="pill" title="A .zip to open here again later, with every picture, sound and program inside">Save project</button>
   <span class="grow"></span>
   <span id="used" class="used" title="The space this channel takes up on the Wii, counted the way the Wii counts it" hidden></span>
-  <button id="export" class="pill go">Export WAD</button>
+  <button id="export" class="pill go" aria-haspopup="dialog">Export</button>
 </footer>
+<dialog id="exportpop" class="wiipop" aria-label="Export as">
+  <div class="sheettop"><div class="thumb"><canvas id="exportthumb"></canvas></div><div class="boxes"><span id="exportblocks"></span></div><h3 id="exportname"></h3></div>
+  <div class="sheetmid"><div class="acts wide">
+    <button class="act" id="exportwad"><span>Export .wad<small>A channel you can install, with its program.</small></span></button>
+    <button class="act" id="exportbnr"><span>Export .bnr<small>Only how it looks and sounds: banner, icon, music and names. It can’t be installed.</small></span></button>
+  </div></div>
+  <div class="sheetfoot"><button class="pill" id="exportback" autofocus>Back</button></div>
+</dialog>
 <div id="cover" hidden>Drop to open</div>
 <script src="js/wad.js"></script>
 <script src="js/forwarder-dol.js"></script>

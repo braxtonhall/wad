@@ -12,15 +12,19 @@ const save = (data, name, type) => { const a = el('a', { href: URL.createObjectU
 const PARTS = ['banner', 'icon'], label = { banner: 'Banner', icon: 'Icon' };
 async function open(file) {
   if (!mayLeave()) return; clear();
-  try { const d = new Uint8Array(await file.arrayBuffer()); if (WC.isZip(d)) await openProject(d, file.name); else enter(read(d, file.name)); } catch (e) { fail(e); }
+  try { const d = new Uint8Array(await file.arrayBuffer()); if (WC.isZip(d)) await openProject(d, file.name); else enter(read(isBnr(d) ? aroundBnr(d) : d, file.name)); } catch (e) { fail(e); }
 }
-const isBlank = d => !d.w.contents.some(c => c.index); // made here, with no program yet
+// Told from the contents, not the name: not a WAD (those start with their header's length, 32), but with a banner's header near the start
+const isBnr = d => !(d.length >= 64 && WC.view(d).getUint32(0) === 32) && WC.indexOf(d.subarray(0, 0x1000), 'IMET') >= 0;
+// A .bnr becomes a real WAD, a blank one with this banner, so that a saved project holds it and Undo goes back to it.
+function aroundBnr(d) { WC.parseApp(d, '.bnr'); const w = WC.parseWad(WC.blankWad()); w.contents[0].data = d; return WC.writeWad(w); }
+const isBlank = d => !d.w.contents.some(c => c.index); // made here (blank, or around a .bnr), with no program yet
 // patch: changes the WAD's files before anything looks at them
 function read(d, name, patch) {
   const w = WC.parseWad(d), zero = w.contents.find(c => c.index === 0); if (!zero) throw new Error('This WAD has no channel banner.'); patch?.(w);
   const app = WC.parseApp(zero.data), fwd = WC.findForwarder(w), next = { file: name, bytes: d, w, app, fwd, names: [...app.names], id: w.id, mode: fwd?.own || isBlank({ w }) ? 'forwarder' : 'program', steps: (fwd?.own ? fwd.steps : [fwd?.path || '']).map(toStep), quiet: !!fwd?.quiet, end: fwd?.own ? fwd.end : 'menu', ios: null, own: null, scenes: {}, files: {}, base: {}, checks: {}, known: {} };
   for (const k of PARTS) { loadPart(next, k, app.parts[k].inner); next.known[k] = next.checks[k].errors; }
-  let soundError = ''; if (app.parts.sound) try { next.sound = fromBytes(app.parts.sound.inner); if (isBlank(next)) next.sound.name = 'Silence'; } catch (e) { soundError = e.message; } next.soundError = soundError; next.origSound = next.sound; return next;
+  let soundError = ''; if (app.parts.sound) try { next.sound = fromBytes(app.parts.sound.inner); } catch (e) { soundError = e.message; } next.soundError = soundError; next.origSound = next.sound; return next;
 }
 function enter(next) {
   WC.studio?.close();
@@ -30,13 +34,17 @@ function enter(next) {
   fill(); program(); PARTS.forEach(partUi); soundUi(); sizes(); banner.build(); icon.build(); banner.draw(); icon.draw(); playIcon(); saved = stamp();
 }
 /* Unsaved changes: everything a project or a WAD would hold, compared with how it was when it was opened, saved or exported.
+   Two groups: the look (names, music, banner and icon), which is all a .bnr holds, and the channel (ID and program).
    The browser words its own warning when the page is closed. */
 let saved = null;
-const stamp = () => { const s = doc.sound; return [doc.id, JSON.stringify(doc.names), doc.mode, JSON.stringify(stepList()), doc.quiet, doc.end, doc.ios, doc.own?.dol || doc.own?.from, ...(s ? [s.original ? s.bytes : s.pcm, s.end, s.loop, s.loopStart, s.delay] : []), ...PARTS.flatMap(k => [...doc.files[k]].sort((a, b) => a.path < b.path ? -1 : 1).flatMap(f => [f.path, f.data]))]; };
-const unsaved = () => { if (!doc || !saved) return false; const now = stamp(); return now.length !== saved.length || now.some((x, i) => x !== saved[i] && !(x instanceof Uint8Array && saved[i] instanceof Uint8Array && WC.same(x, saved[i]))); };
+const stamp = () => { const s = doc.sound; return {
+  look: [JSON.stringify(doc.names), ...(s ? [s.original ? s.bytes : s.pcm, s.end, s.loop, s.loopStart, s.delay] : []), ...PARTS.flatMap(k => [...doc.files[k]].sort((a, b) => a.path < b.path ? -1 : 1).flatMap(f => [f.path, f.data]))],
+  channel: [doc.id, doc.mode, JSON.stringify(stepList()), doc.quiet, doc.end, doc.ios, doc.own?.dol || doc.own?.from] }; };
+const differs = (now, was) => now.length !== was.length || now.some((x, i) => x !== was[i] && !(x instanceof Uint8Array && was[i] instanceof Uint8Array && WC.same(x, was[i])));
+const unsaved = () => { if (!doc || !saved) return false; const now = stamp(); return differs(now.look, saved.look) || differs(now.channel, saved.channel); };
 const mayLeave = () => !unsaved() || confirm('You have unsaved changes. Open another channel anyway?');
 addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
-$('blank').onclick = () => { clear(); try { enter(read(WC.blankWad(), 'New channel')); } catch (e) { fail(e); } };
+$('blank').onclick = () => { clear(); try { const d = read(WC.blankWad(), 'New channel'); d.sound.name = 'Silence'; enter(d); } catch (e) { fail(e); } };
 // Everything inside the banner or icon is a list of files; pictures also remember how they were changed.
 function loadPart(d, k, inner) { const list = WC.u8(inner).map(f => entry(f.path, f.data)), S = WC.makeScene(list, k); d.files[k] = list; d.base[k] = inner; d.scenes[k] = S; d.checks[k] = WC.checkScene(S); }
 function entry(path, data) {
@@ -424,12 +432,24 @@ $('saveproject').onclick = async () => {
   clear(); const b = $('saveproject'); b.disabled = true; try { save(await projectZip(), `${doc.id.replace(/[\\/:*?"<>|]/g, '') || 'Channel'}.zip`, 'application/zip'); saved = stamp(); } catch (e) { fail(e); } b.disabled = false;
 };
 const isDol = d => { try { WC.channelDol(d); return true; } catch { return false; } };
-$('export').onclick = async () => {
-  clear(); const b = $('export'), problem = pathProblem() || newProblems()[0]; if (problem) { if (pathProblem()) tab('program'); else tab(PARTS.find(k => doc.checks[k].errors.includes(problem))); fail(new Error(problem)); return; } b.disabled = true; b.textContent = 'Exporting…'; await new Promise(r => setTimeout(r, 30));
-  try {
-    const bytes = WC.build(doc.w, doc.app, { id: doc.id, names: doc.names, parts: { banner: partBytes('banner'), icon: partBytes('icon'), sound: soundBytes() }, ios: doc.ios, program: { mode: source(), steps: stepList(), quiet: doc.quiet, end: doc.end, dol: doc.own?.dol, from: doc.own?.from } });
-    save(bytes, `${($('name').value || 'Channel').replace(/[\\/:*?"<>|]/g, '')} - ${doc.id}.wad`, 'application/octet-stream'); saved = stamp();
-  } catch (e) { fail(e); } b.disabled = false; b.textContent = 'Export WAD';
+// ---------- export ----------
+// Laid out like the Wii's panel for one channel's save data: its icon, size and name, then what can be done with it.
+$('export').onclick = () => {
+  const from = $('icon'), to = $('exportthumb'); to.width = from.width; to.height = from.height; icon.draw(); to.getContext('2d').drawImage(from, 0, 0);
+  $('exportblocks').textContent = $('used').textContent.replace(/\D/g, ''); $('exportblocks').title = $('used').textContent; $('exportname').textContent = $('name').value || 'Channel'; $('exportpop').showModal();
 };
+$('exportback').onclick = () => $('exportpop').close(); $('exportpop').onclick = e => { if (e.target === $('exportpop')) $('exportpop').close(); };
+const partsNow = () => ({ banner: partBytes('banner'), icon: partBytes('icon'), sound: soundBytes() });
+// problem: says why it can't be done yet, and goes to the tab where that's fixed. make: the file's bytes.
+async function exportAs(type, problem, make) {
+  $('exportpop').close(); clear(); const wrong = problem(); if (wrong) { fail(new Error(wrong)); return; }
+  const b = $('export'); b.disabled = true; b.textContent = 'Exporting…'; await new Promise(r => setTimeout(r, 30));
+  try { save(make(), `${($('name').value || 'Channel').replace(/[\\/:*?"<>|]/g, '')} - ${doc.id.replace(/[\\/:*?"<>|]/g, '')}.${type}`, 'application/octet-stream'); const now = stamp(); saved = type === 'wad' ? now : { ...saved, look: now.look }; } catch (e) { fail(e); }
+  b.disabled = false; b.textContent = 'Export';
+}
+const partProblem = () => { const p = newProblems()[0]; if (p) tab(PARTS.find(k => doc.checks[k].errors.includes(p))); return p; };
+$('exportwad').onclick = () => exportAs('wad', () => { const p = pathProblem(); if (p) tab('program'); return p || partProblem(); },
+  () => WC.build(doc.w, doc.app, { id: doc.id, names: doc.names, parts: partsNow(), ios: doc.ios, program: { mode: source(), steps: stepList(), quiet: doc.quiet, end: doc.end, dol: doc.own?.dol, from: doc.own?.from } }));
+$('exportbnr').onclick = () => exportAs('bnr', partProblem, () => WC.writeBnr(doc.app, { names: doc.names, parts: partsNow() }));
 WC.app = { $, el, fontNote, unsaved, open, banner, icon, FPS, fmt, fail, clear, entry, named, animDir, withIntro, restructure, languages: fillLangs, newPicture, replace, pickFile, accept, sizes, playIcon, music, viewOf: k => k === 'banner' ? view(608, 456) : view(...TILE[aspect]), get doc() { return doc; } };
 })();

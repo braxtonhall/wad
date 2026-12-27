@@ -2,6 +2,8 @@
 
 Make or change Wii channels in the browser: banner, icon, music, name and program. Open `index.html`, or put this folder on any web host. There is no build step, and files never leave the browser.
 
+- **Open:** a channel WAD, a `.bnr` (such as a disc's `opening.bnr`) or a saved project, from the button or by dropping it on the page. A `.bnr` has the banner, icon, music and names, so it opens like a blank channel with those: a random ID and no program.
+- **Export:** "Export" offers two files. A `.wad` is a channel that can be installed, with its program. A `.bnr` has only the banner, icon, music and names; it needs no program or ID, and after it, changes to those still count as unsaved. It is written in the form discs use.
 - **Preview:** the banner with its music, and the icon, in 4:3 and 16:9.
 - **Edit:** name (per language), ID, pictures, music and loop points, or take a whole banner, icon or sound from another channel.
 - **Layout and animation editor:** opened from the Banner and Icon tabs. It takes over the window until "Done". "Save project" also works from inside.

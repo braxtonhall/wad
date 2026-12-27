@@ -241,13 +241,13 @@ function partFrom(d, part) {
   else { let ok = false; try { ok = u8(inner).some(f => new RegExp(`/${part}\\.brlyt$`, 'i').test(f.path)); } catch { /* not an archive */ } if (!ok) throw new Error(`There’s no ${part} in that file.`); }
   return inner.slice();
 }
-function parseApp(d) {
-  const im = indexOf(d.subarray(0, 0x1000), 'IMET'); if (im < 0) throw new Error('This WAD has no channel banner (it may be a system file or a game add-on).');
+function parseApp(d, what = 'WAD') { // what: the kind of file, for the messages
+  const im = indexOf(d.subarray(0, 0x1000), 'IMET'); if (im < 0) throw new Error(`This ${what} has no channel banner (it may be a system file or a game add-on).`);
   const base = im + 0x5c0, v = view(d), names = LANGS.map((_, k) => { let s = ''; for (let i = 0; i < 42; i++) { const c = v.getUint16(im + 0x1c + 84 * k + 2 * i); s += String.fromCharCode(c); } return s.replace(/\0+$/, '').replace(/\0+/g, ' '); });
   const old = d.slice(base - 16, base), sumFrom = [im - 0x40, 0, im].find(s => { if (s < 0) return false; const h = d.slice(s, base); h.fill(0, h.length - 16); return same(md5(h), old); });
   const app = { d, im, base, sumFrom: sumFrom ?? (im >= 0x40 ? im - 0x40 : 0), names, parts: {} };
   for (const f of u8(d.subarray(base))) { const m = /\/(banner|icon|sound)\.bin$/i.exec(f.path); if (m) { const inner = unlz77(unImd5(f.data)); app.parts[m[1].toLowerCase()] = { path: f.path, raw: f.data, inner }; } }
-  if (!app.parts.banner || !app.parts.icon) throw new Error('This WAD’s banner is missing its picture files.');
+  if (!app.parts.banner || !app.parts.icon) throw new Error(`This ${what}’s banner is missing its picture files.`);
   return app;
 }
 // parts: {banner|icon|sound: new uncompressed contents}, missing or null = keep as is; names: 10 strings
@@ -261,6 +261,18 @@ function writeApp(app, { parts = {}, names = app.names }) {
   head.fill(0, app.base - 16); head.set(md5(head.subarray(app.sumFrom)), app.base - 16);
   const body = app.d.subarray(app.base);
   return concat([head, Object.keys(swap).length ? u8Replace(body, swap) : body]);
+}
+
+// An icon that was already too big is left alone
+function checkIcon(now, was) { const n = now.parts.icon.raw.length; if (n > ICON_LIMIT && n > was.parts.icon.raw.length) throw new Error(`The icon is ${Math.round(n / 1000)} KB. Over ${ICON_LIMIT / 1000} KB can hang the Wii Menu, so pick a smaller format for its pictures.`); }
+/* A disc's opening.bnr: the banner content with IMET at 0x40. A WAD's content 0 usually has 0x40 more bytes in front, which are dropped.
+   edit as for writeApp. */
+function writeBnr(app, edit) {
+  const full = writeApp(app, edit); checkIcon(parseApp(full), app);
+  const cut = Math.max(0, app.im - 0x40), d = full.slice(cut), end = app.base - cut, sum = from => { const h = d.slice(from, end); h.fill(0, h.length - 16); return md5(h); };
+  if (app.sumFrom < cut) d.set(sum(0), end - 16); // the checksum covered bytes that are gone now
+  const back = parseApp(d); if (!same(sum(back.sumFrom), d.subarray(end - 16, end))) throw new Error('The finished .bnr didn’t read back correctly.');
+  return d;
 }
 
 // ---------- what the channel starts ----------
@@ -333,8 +345,7 @@ function build(w, app, edit) {
   if (!/^[A-Z0-9]{4}$/.test(edit.id) && edit.id !== w.id) throw new Error('The ID must be 4 letters or numbers.');
   const pr = edit.program, out = { ...w, id: edit.id, tid: w.tid.slice(), tmd: w.tmd.slice() }, zero = w.contents.find(c => c.index === 0);
   if (pr.mode === 'forwarder') { const bad = checkSteps(pr.steps); if (bad) throw new Error(bad); }
-  const data0 = writeApp(app, edit), a = parseApp(data0);
-  if (a.parts.icon.raw.length > ICON_LIMIT && a.parts.icon.raw.length > app.parts.icon.raw.length) throw new Error(`The icon is ${Math.round(a.parts.icon.raw.length / 1000)} KB. Over ${ICON_LIMIT / 1000} KB can hang the Wii Menu, so pick a smaller format for its pictures.`);
+  const data0 = writeApp(app, edit); checkIcon(parseApp(data0), app);
   if (pr.mode === 'keep') out.contents = w.contents.map(c => c === zero ? { ...c, data: data0 } : c);
   else if (pr.mode === 'channel') {
     const { contents, boot, ios, access } = pr.from, t = view(out.tmd); let cid = zero.cid; while (contents.some(c => c.cid === cid)) cid++; // (file numbers must differ; the Wii finds the banner by its index, 0)
@@ -353,5 +364,5 @@ function build(w, app, edit) {
   return bytes;
 }
 
-Object.assign(WC, { align, view, concat, padTo, same, ascii, cstr, indexOf, sha1, md5, aes, lz77, unlz77, u8, u8Replace, u8Build, u8Update, partFrom, imd5, wadDol, parseWad, writeWad, parseApp, writeApp, findForwarder, checkPath, checkSteps, channelDol, programFrom, build, LANGS, ICON_LIMIT });
+Object.assign(WC, { align, view, concat, padTo, same, ascii, cstr, indexOf, sha1, md5, aes, lz77, unlz77, u8, u8Replace, u8Build, u8Update, partFrom, imd5, wadDol, parseWad, writeWad, parseApp, writeApp, writeBnr, findForwarder, checkPath, checkSteps, channelDol, programFrom, build, LANGS, ICON_LIMIT });
 })();
