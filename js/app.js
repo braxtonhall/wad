@@ -5,7 +5,7 @@ let doc = null, ctx = null, gain = null, node = null, aspect = '4:3', wave = nul
 const views = {}; // renderers
 const fmt = s => { s = Math.max(0, s); return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`; }, kb = n => n < 1e6 ? `${Math.round(n / 1000)} KB` : `${(n / 1e6).toFixed(1)} MB`;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const fail = e => { console.error(e); $('alert').textContent = e.message || String(e); $('alert').hidden = false; }, clear = () => { $('alert').hidden = true; };
+const fail = e => { console.error(e); $('alert').title = $('alert').textContent = e.message || String(e); $('alert').hidden = false; }, clear = () => { $('alert').hidden = true; };
 const save = (data, name, type) => { const a = el('a', { href: URL.createObjectURL(new Blob([data], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
 
 // ---------- open ----------
@@ -58,8 +58,9 @@ function fill() {
   $('names').replaceChildren(...WC.LANGS.flatMap((l, i) => l ? [el('label', { className: 'field' }, l, el('input', { value: doc.names[i], maxLength: 41, oninput: e => { doc.names[i] = e.target.value; if (i === 1) $('name').value = e.target.value; } }))] : [])); idNote();
   fillLangs();
 }
-function fillLangs() {
-  const langs = doc.scenes.banner.langs.length > 1 ? doc.scenes.banner.langs : []; $('langbox').hidden = !langs.length; $('lang').replaceChildren(...langs.map(i => el('option', { value: i, textContent: WC.LANGS[i] || 'Chinese', selected: i === 1 })));
+// The languages of one part, or of both. The one that's chosen stays.
+function fillLangs(part) {
+  const was = $('lang').value, langs = [...new Set((part ? [part] : ['banner', 'icon']).map(k => doc.scenes[k].langs).filter(l => l.length > 1).flat())], now = langs.includes(+was) && was !== '' ? +was : langs.includes(1) ? 1 : langs[0]; $('langbox').hidden = !langs.length; $('lang').replaceChildren(...langs.map(i => el('option', { value: i, textContent: WC.LANGS[i] || 'Chinese', selected: i === now })));
 }
 $('name').oninput = e => { WC.LANGS.forEach((l, i) => { if (l || doc.names[i]) doc.names[i] = e.target.value; }); [...$('names').querySelectorAll('input')].forEach(x => { x.value = e.target.value; }); };
 $('id').oninput = e => { doc.id = e.target.value = e.target.value.toUpperCase(); idNote(); };
@@ -122,8 +123,10 @@ const pickFile = (text, fn, o = {}) => { const i = el('input', { type: 'file', m
 const bare = n => n.replace(/\.[^.]*$/, ''), bytesOf = async f => new Uint8Array(await f.arrayBuffer());
 const GLYPH = { picture: '<path d="M22 10v24M10 22h24"/>', other: '', animation: '<path d="M4 34C12 34 14 10 22 10s10 24 18 24M4 40h36"/>', layout: '<path d="M5 6h34v32H5zM5 16h34M18 16v22"/>' };
 const glyph = k => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 44 44'); s.setAttribute('class', 'glyph'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = GLYPH[k]; return s; };
+// What stands beside text that's shown in a stand-in font, with the way to add the real one
+const fontNote = kinds => el('div', { className: 'fontnote' }, el('p', { className: 'note', textContent: `This text is drawn with ${kinds.length > 1 ? 'the Wii’s own two fonts' : `the Wii’s own ${WC.settings?.NAMES[kinds[0]] || 'font'}`}. Here you see a stand-in with letters about as wide. It’s right on the Wii.` }), el('button', { className: 'small', textContent: 'Add the Wii’s fonts', onclick: () => WC.settings.open() }));
 function partUi(k) {
-  const box = $('p-' + k), files = doc.files[k], c = doc.checks[k], moved = doc.base[k] !== doc.app.parts[k].inner || files.some(f => f.data !== f.orig) || files.length !== WC.u8(doc.base[k]).length, bad = c.errors.filter(e => !doc.known[k].includes(e));
+  const box = $('p-' + k), files = doc.files[k], c = doc.checks[k], moved = doc.base[k] !== doc.app.parts[k].inner || files.some(f => f.data !== f.orig) || files.length !== WC.u8(doc.base[k]).length, bad = c.errors.filter(e => !doc.known[k].includes(e)), lost = WC.font.missing(doc.scenes[k]);
   const shown = files.filter(f => f.kind === 'picture');
   const adder = (text, fn, accept, title) => el('li', { className: 'card' }, pickFile(text, fn, { accept, title, cls: 'card-b', face: glyph('picture') }), el('small', { textContent: text }));
   box.replaceChildren(
@@ -132,11 +135,11 @@ function partUi(k) {
       pickFile('Replace several', fs => several(k, fs), { multiple: true, accept: 'image/*', title: 'Pictures are matched by file name' }),
       pickFile(`Use another channel’s ${k}`, async f => { try { const inner = WC.partFrom(await bytesOf(f), k), t = { files: {}, base: {}, scenes: {}, checks: {} }; loadPart(t, k, inner); for (const x of ['files', 'base', 'scenes', 'checks']) doc[x][k] = t[x][k]; restructure(k, doc.files[k]); } catch (e) { fail(e); } }, { title: `Take the whole ${k} from a WAD, .app, .bnr or ${k}.bin` }),
       ...(moved ? [el('button', { className: 'small', textContent: `Undo all ${k} changes`, onclick: () => { loadPart(doc, k, doc.app.parts[k].inner); restructure(k, doc.files[k]); } })] : [])),
-    el('div', { className: 'checks stack' }, ...bad.map(e => el('p', { className: 'note bad', textContent: e })), ...(bad.length ? [el('div', {}, el('button', { className: 'small', textContent: 'Open the editor', onclick: () => WC.studio.open(k, 'animation') }))] : []), ...c.notes.map(e => el('p', { className: 'note', textContent: e }))),
+    el('div', { className: 'checks stack' }, ...bad.map(e => el('p', { className: 'note bad', textContent: e })), ...(bad.length ? [el('div', {}, el('button', { className: 'small', textContent: 'Open the editor', onclick: () => WC.studio.open(k, 'animation') }))] : []), ...(lost.length ? [fontNote(lost)] : []), ...c.notes.map(e => el('p', { className: 'note', textContent: e }))),
     el('ul', { className: 'blocks' }, ...shown.map(f => card(k, f)),
       adder('Add picture', f => addPicture(k, f), 'image/*', 'For layouts that need one more picture')),
     motionCards(k));
-  if (!bad.length && !c.notes.length) box.querySelector('.checks').remove();
+  if (!bad.length && !c.notes.length && !lost.length) box.querySelector('.checks').remove();
   pad(k); if (sheet?.motion && sheet.part === k) return openMotion(k, sheet.motion, sheet.what); const again = sheet && sheet.part === k && files.find(f => f.path === sheet.path); if (again) openSheet(again); else if (sheet?.part === k) closeSheet();
 }
 /* The layout and the animation: what they are, a way into the editor, and their files.
@@ -168,8 +171,8 @@ function openMotion(k, name, what) {
   if (what === 'Download') acts.push(...files.map(f => act(`Download ${fileRole(S, f)}`, () => save(f.data, f.name), f)));
   else {
     acts.push(...files.map(f => pickFile('', swapFile(k, name, f), { cls: 'act', accept: fileEnd(name), label: `Replace ${f.name}`, face: face(`Replace ${fileRole(S, f)}`) })));
-    if (k === 'banner' && !S.startFile && S.loopFile) acts.push(pickFile('', async n => { const d = await wiiFile(n, 'animation'); if (d) restructure(k, withIntro(k, d, S.loopFile.data)); }, { cls: 'act', accept: '.brlan', label: 'Add intro', title: 'A .brlan file that plays once, before the loop', face: face('Add intro') }));
-    if (S.startFile) acts.push(act('Remove intro', () => restructure(k, withIntro(k, null, WC.edit.withoutIntro(S))))); for (const f of files) if (f !== S.startFile && f !== S.loopFile) acts.push(act('Delete', () => restructure(k, doc.files[k].filter(x => x !== f)), f));
+    if (k === 'banner' && !S.startFile && S.loopFile && !S.others.length) acts.push(pickFile('', async n => { const d = await wiiFile(n, 'animation'); if (d) restructure(k, withIntro(k, d, S.loopFile.data)); }, { cls: 'act', accept: '.brlan', label: 'Add intro', title: 'A .brlan file that plays once, before the loop', face: face('Add intro') }));
+    if (S.startFile && !S.others.length) acts.push(act('Remove intro', () => restructure(k, withIntro(k, null, WC.edit.withoutIntro(S))))); for (const f of files) if (f !== S.startFile && f !== S.loopFile && !WC.isNumbered(f.path)) acts.push(act('Delete', () => restructure(k, doc.files[k].filter(x => x !== f)), f));
   }
   fillSheet(el('div', { className: 'thumb' }, glyph(KINDS[name])), [note, kb(files.reduce((n, f) => n + f.data.length, 0))], `${what} ${name.toLowerCase()}`, [], acts, was?.motion !== name || was.part !== k); $('sheet').querySelector('.acts').classList.add('wide');
 }
@@ -308,8 +311,15 @@ class Player {
     }
   }
 }
-function getWave() { if (wave) return wave; const s = doc.sound, N = 4000, o = new Float32Array(N); let top = .05; for (let i = 0; i < s.end; i++) { const k = i * N / s.end | 0, v = Math.abs(s.pcm[0][i]); if (v > o[k]) o[k] = v; if (v > top) top = v; } return wave = o.map(v => v / top); }
-const view = (w, h) => ({ w, h, wide: aspect === '16:9', lang: +$('lang').value || 1 });
+let waveTop = 1;
+function getWave() { if (wave) return wave; const s = doc.sound, N = 4000, o = new Float32Array(N); let top = .05; for (let i = 0; i < s.end; i++) { const k = i * N / s.end | 0, v = Math.abs(s.pcm[0][i]); if (v > o[k]) o[k] = v; if (v > top) top = v; } waveTop = top; return wave = o.map(v => v / top); }
+/* The banner's music for the editor's timeline, or null. from: when it starts, counted from the animation's first frame. loopAt: where in the music it goes back to, or null. len: how much of it there is.
+   loud(a, b): the loudest it gets between two moments of the music, 0 to 1. Close up that comes from the samples themselves. */
+function music() {
+  const s = doc?.sound; if (!s || !s.end) return null; const W = getWave(), len = s.end / s.rate, N = W.length;
+  return { from: lead(), loopAt: s.loop ? s.loopStart / s.rate : null, len, silent: !s.pcm.some(c => c.some(v => v)), loud: (a, b) => { let i = Math.max(0, Math.floor(a * s.rate)), v = 0; const j = Math.min(s.end, Math.max(i + 1, Math.ceil(b * s.rate))); if (j - i > s.end / N) { for (let q = Math.floor(i / s.end * N), z = Math.min(N, Math.ceil(j / s.end * N)); q < z; q++) v = Math.max(v, W[q]); return v; } for (const p = s.pcm[0]; i < j; i++) v = Math.max(v, Math.abs(p[i])); return v / waveTop; } };
+}
+const view = (w, h) => ({ w, h, wide: aspect === '16:9', lang: $('lang').value === '' ? 1 : +$('lang').value });
 const banner = new Player('b', 'banner and music', () => {
   const s = doc.sound, L = [animLane(doc.scenes.banner, 'Animation', '--anim')];
   if (s) { const o = lead(), a = s.loopStart / s.rate, e = s.end / s.rate; L.push({ name: 'Music', color: '--music', from: o, loop: s.loop ? o + a : null, end: o + e, wave: true, silent: s.delay, note: say(s.loop, s.loop ? a : 0, s.loop ? e - a : e) }); } return L;
@@ -332,7 +342,7 @@ $('iplay').addEventListener('click', () => { iconStill = !icon.playing; });
 $('volume').oninput = e => { if (gain) gain.gain.value = e.target.value; }; $('timing').onchange = () => { banner.build(); banner.seek(banner.now()); }; $('lang').onchange = () => { banner.draw(); icon.draw(); }; $('showshell').onchange = e => { $('shell').hidden = !e.target.checked; };
 for (const box of document.querySelectorAll('[data-aspect]')) box.onclick = e => { const v = e.target.dataset.v; if (!v) return; aspect = v; const wide = v === '16:9'; for (const x of ['editor', 'studio']) $(x).classList.toggle('wide', wide); for (const b of document.querySelectorAll('[data-aspect] button')) b.setAttribute('aria-pressed', b.dataset.v === v); $('banner').width = wide ? 1622 : 1216; $('icon').width = wide ? 960 : 640; $('icon').height = wide ? 540 : 480; $('shell').src = $('sshellimg').src = `img/menu-${wide ? '169' : '43'}.png`; banner.draw(); icon.draw(); };
 function peaks() { wave = null; }
-addEventListener('resize', () => { if (doc) { banner.draw(); icon.draw(); PARTS.forEach(pad); } }); document.fonts?.ready.then(() => { if (doc) { banner.draw(); icon.draw(); } });
+addEventListener('resize', () => { if (doc) { banner.draw(); icon.draw(); PARTS.forEach(pad); } }); WC.font.onchange(() => { if (!doc) return; if (WC.studio?.part) return WC.studio.fonts(); banner.draw(); icon.draw(); PARTS.forEach(partUi); });
 
 // ---------- tabs and number arrows ----------
 const TABS = { channel: 'Channel', program: 'Program', music: 'Music', banner: 'Banner', icon: 'Icon' };
@@ -421,5 +431,5 @@ $('export').onclick = async () => {
     save(bytes, `${($('name').value || 'Channel').replace(/[\\/:*?"<>|]/g, '')} - ${doc.id}.wad`, 'application/octet-stream'); saved = stamp();
   } catch (e) { fail(e); } b.disabled = false; b.textContent = 'Export WAD';
 };
-WC.app = { $, el, unsaved, open, banner, icon, FPS, fmt, fail, clear, entry, named, animDir, withIntro, restructure, newPicture, replace, pickFile, accept, sizes, playIcon, viewOf: k => k === 'banner' ? view(608, 456) : view(...TILE[aspect]), get doc() { return doc; } };
+WC.app = { $, el, fontNote, unsaved, open, banner, icon, FPS, fmt, fail, clear, entry, named, animDir, withIntro, restructure, languages: fillLangs, newPicture, replace, pickFile, accept, sizes, playIcon, music, viewOf: k => k === 'banner' ? view(608, 456) : view(...TILE[aspect]), get doc() { return doc; } };
 })();

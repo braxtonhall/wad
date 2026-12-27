@@ -13,6 +13,7 @@
 <header class="top">
   <div class="crumbs"><h1>Wii Channel Editor</h1><span id="file" hidden></span></div>
   <div class="tabs" id="tabs" role="tablist" aria-label="What to edit" hidden></div>
+  <button class="gear" data-settings title="Settings: the Wii’s fonts" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 6.2l-3.4 3.4-2.8-2.8 3.4-3.4a5.4 5.4 0 0 0-7 7L3.4 17.8a2 2 0 0 0 2.8 2.8l7.4-7.4a5.4 5.4 0 0 0 7-7z"/></svg></button>
 </header>
 <input type="file" id="pick" accept=".wad,.zip" hidden>
 <p id="alert" role="alert" hidden></p>
@@ -127,25 +128,34 @@
   <div class="sbar">
     <button id="sdone" class="pill">Done</button><h2 id="stitle"></h2>
     <div class="seg" id="smode" role="group" aria-label="What to edit"><button data-v="layout">Layout</button><button data-v="animation">Animation</button></div>
-    <button class="small" id="sundo">Undo</button><button class="small" id="sredo">Redo</button>
-    <span class="grow"></span>
-    <label class="check" id="sshellbox"><input type="checkbox" id="sshell"> Wii Menu frame</label>
-    <div class="seg" data-aspect role="group" aria-label="Screen shape"><button data-v="4:3" aria-pressed="true">4:3</button><button data-v="16:9" aria-pressed="false">16:9</button></div>
+    <button class="tool" id="sundo">Undo</button><button class="tool" id="sredo">Redo</button>
+    <div id="smsg"><p id="stold" role="status" hidden></p><p id="sjump" role="status" hidden></p><p id="skeysay" hidden></p><p id="shint" hidden title="Click a keyframe to pick it, then press Delete to remove it. Drag over empty rows, or Shift-click, to pick several.">Double-click a row to add a keyframe. Click one to pick it, or drag over empty rows to pick several.</p></div>
+    <span id="sbarend" class="lent"><button class="tool gearlet" data-settings title="Settings: the Wii’s fonts" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 6.2l-3.4 3.4-2.8-2.8 3.4-3.4a5.4 5.4 0 0 0-7 7L3.4 17.8a2 2 0 0 0 2.8 2.8l7.4-7.4a5.4 5.4 0 0 0 7-7z"/></svg></button><label class="tool" id="sshellbox" title="Show the Wii Menu’s frame around the picture"><input type="checkbox" id="sshell">Wii frame</label>
+    <span class="seg" data-aspect role="group" aria-label="Screen shape"><button data-v="4:3" aria-pressed="true">4:3</button><button data-v="16:9" aria-pressed="false">16:9</button></span><button class="tool" id="skeys" data-pop="shelp" aria-expanded="false" title="Everything the keyboard and mouse can do (?)">Shortcuts</button></span>
   </div>
-  <section class="panel slayers" aria-label="Layers"><div class="phead"><h2>Layers</h2><span id="sadd"></span></div><ul id="stree"></ul></section>
-  <div class="sstage" id="sstage"><div id="sframe" class="sframe"><canvas id="scanvas"></canvas><img id="sshellimg" class="shell" src="img/menu-43.png" alt="" hidden></div><canvas id="sover" tabindex="0" aria-label="The picture. Click a layer to select it, drag to move it, or use the arrow keys."></canvas></div>
+  <section class="panel slayers" aria-label="Layers"><div class="phead"><h2>Layers</h2><span id="sadd"></span></div><p id="sothers" class="note" hidden></p><ul id="stree"></ul><div id="sacts"></div></section>
+  <div class="sstage" id="sstage"><div id="sframe" class="sframe"><canvas id="scanvas"></canvas><img id="sshellimg" class="shell" src="img/menu-43.png" alt="" hidden></div><canvas id="sover" tabindex="0" aria-label="The picture. Click a layer to select it, drag to move it, or use the arrow keys."></canvas><div id="stag"></div><span class="seg" id="spzoom" role="group" aria-label="Picture zoom"><button id="spzout" title="Zoom the picture out (−)" aria-label="Zoom the picture out">−</button><button id="spzfit" title="Show the whole picture (0)">Fit</button><button id="spzin" title="Zoom the picture in (+)" aria-label="Zoom the picture in">+</button></span></div>
   <section class="panel sprops" id="sprops" aria-label="Selected layer"></section>
+  <section class="panel smoment" id="smoment" aria-label="The moment shown">
+    <span>Showing <output id="sshow"></output></span><button class="small" id="sarrived" title="Go back to the moment when everything is in place">Once everything has arrived</button><input type="range" id="smomentat" min="0" step="1" aria-label="Moment shown"><span class="note">Only what you see here, not a keyframe.</span>
+  </section>
+  <div id="sedge" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the timeline" title="Drag to make the timeline taller or shorter. Double-click for tall and back."></div>
+  <section class="panel ssteps" id="ssteps" aria-label="Mixing steps" hidden></section>
   <section class="panel stimeline" aria-label="Timeline">
     <div class="transport">
-      <button id="srestart" class="round" title="Back to the start" aria-label="Back to the start"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button><button id="splay" class="round"></button><output id="stime">0:00.00</output>
-      <span id="slens"></span><span id="skey" hidden></span><span id="shint" class="note" hidden>Double-click a row to add a keyframe. Click one to select it, then press Delete to remove it.</span><span class="grow"></span>
-      <label class="check"><input type="checkbox" id="sstill"> Show what stays still</label>
-      <div class="seg" id="szoom" role="group" aria-label="Timeline range"><button data-v="5">5 s</button><button data-v="15">15 s</button><button data-v="60">60 s</button><button data-v="0">All</button></div>
+      <button id="srestart" class="round" title="Back to the start" aria-label="Back to the start"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button><button id="splay" class="round"></button><input id="stime" class="time" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Time">
+      <span class="seg"><button id="sprev" title="Keyframe before this, of what’s picked (J)" aria-label="Previous keyframe">‹◆</button><button id="snext" title="Next keyframe of what’s picked (K)" aria-label="Next keyframe">◆›</button></span><span id="skey"></span><span class="grow"></span>
+      <div class="seg" id="slist" role="group" aria-label="Layers in the timeline"><button data-v="moving" title="Layers and properties that move">Moving</button><button data-v="selected" title="Only the picked layers">Selected</button><button data-v="all" title="Every layer and property, also those that don’t move">All</button></div>
+      <span class="seg"><button id="szoomout" title="Show more time" aria-label="Zoom out">−</button><button id="szoomin" title="Show less time" aria-label="Zoom in">+</button><button id="sfit" data-pop="szoom" aria-expanded="false" title="How much time to show. F fits what’s picked">Fit ▾</button></span>
+      <select id="smore" aria-label="More for keyframes" title="More for keyframes"><option value="">⋯</option><option value="after">Pick everything after this moment</option><option value="all">Pick all keyframes of the picked layers</option><option value="paste">Paste keyframes at this moment</option></select>
+      <button id="stall" class="tool" title="Tall timeline, or back" aria-label="Tall timeline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2L9 7M7 14H2V9M2 14l5-5"/></svg></button>
     </div>
-    <p id="sjump" class="note" hidden></p>
     <div id="sview" title="Drag to look at another part"><i></i></div>
-    <div class="tscroll"><div id="stl"></div></div>
+    <div class="tscroll"><div id="stl" tabindex="-1"></div></div>
   </section>
+  <div id="slens" class="pop" role="group" aria-label="Lengths" hidden></div>
+  <div id="szoom" class="pop" role="group" aria-label="Timeline range" hidden><button data-v="0">Everything</button><button data-fit="start">The intro</button><button data-fit="join" title="The end of the intro and the start of the loop, with the line between them in the middle">Where they meet</button><button data-fit="loop">The loop</button><button data-fit="pick">Picked keyframes</button><button data-v="5">5 s</button><button data-v="15">15 s</button><button data-v="60">60 s</button></div>
+  <div id="shelp" class="pop" role="group" aria-label="Shortcuts" hidden></div>
 </main>
 <footer class="bottom">
   <button id="open" class="pill">Open another channel</button>
@@ -160,11 +170,15 @@
 <script src="js/tpl.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/layout.js"></script>
+<script src="js/looks.js"></script>
+<script src="js/font.js"></script>
 <script src="js/render.js"></script>
 <script src="js/blank.js"></script>
 <script src="js/edit.js"></script>
 <script src="js/zip.js"></script>
 <script src="js/app.js"></script>
+<script src="js/steps.js"></script>
 <script src="js/studio.js"></script>
+<script src="js/settings.js"></script>
 </body>
 </html>
